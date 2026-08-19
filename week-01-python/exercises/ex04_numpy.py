@@ -18,12 +18,26 @@ def ex01_create_arrays():
     - 'identity': 4×4 单位矩阵
     """
     # TODO
-    pass
+    arr_zero = np.zeros((3,4))
+    arr_one = np.ones((5,))
+    arr_range = np.arange(100)
+    arr_even = np.arange(0,100,2)
+    arr_identity = np.eye(4)
+
+    return {
+        'zeros': arr_zero,
+        'ones': arr_one,
+        'range': arr_range,
+        'even': arr_even,
+        'identity': arr_identity,
+    }
 
 
 def ex02_linspace():
     """2. 用 np.linspace 创建从 -5 到 5 等间距的 21 个点，返回数组。"""
     # TODO
+    res = np.linspace(-5,5,21)
+    return res
     pass
 
 
@@ -38,18 +52,27 @@ def ex03_slice_matrix(arr):
     - 左上角 2×2 子矩阵
     以元组 (first_row, last_col, top_left_2x2) 返回。"""
     # TODO
+    first_line = arr[0]
+    last_line = arr[:,-1]
+    top_left2 = arr[:2,:2]
+    return (first_line,last_line,top_left2)
     pass
 
 
 def ex04_boolean_indexing(arr, threshold):
     """4. 返回数组中所有大于 threshold 的元素（一维数组）。"""
     # TODO
+    return arr[arr > threshold]
     pass
 
 
 def ex05_replace_negatives(arr):
     """5. 把数组中所有负数替换为 0，返回新数组（不修改原数组）。"""
     # TODO
+    new_arr = arr.copy()
+    new_arr[new_arr < 0 ] = 0
+    return new_arr
+# return np.where(arr<0,0,arr)
     pass
 
 
@@ -61,6 +84,11 @@ def ex06_normalize_column(arr):
     """6. 输入 (m, n) 数组，对每一列做 Z-score 标准化：
     z = (x - mean) / std。返回标准化后的数组。如果 std=0，该列保持不变。"""
     # TODO
+    mean = np.mean(arr,axis=0)
+    std = np.std(arr,axis=0)
+    std_safe = np.where(std==0,1,std)
+    z = (arr - mean) / std_safe
+    return np.where(std==0,arr,z)
     pass
 
 
@@ -68,6 +96,7 @@ def ex07_euclidean_distance(a, b):
     """7. 计算两个向量的欧几里得距离（不用循环，用 NumPy 向量化运算）。
     d = sqrt(sum((a_i - b_i)²))"""
     # TODO
+    return np.sqrt(np.sum((a - b) ** 2))
     pass
 
 
@@ -75,6 +104,7 @@ def ex08_broadcast_add(arr, v):
     """8. 输入 (m, n) 数组 arr 和长度为 n 的向量 v，把 v 加到 arr 的每一行上。
     利用广播返回结果。"""
     # TODO
+    return arr + v
     pass
 
 
@@ -85,6 +115,9 @@ def ex08_broadcast_add(arr, v):
 def ex09_matrix_multiply(A, B):
     """9. 矩阵乘法 A @ B。自己检查形状是否兼容，不兼容时返回 None。"""
     # TODO
+    if A.shape[1] != B.shape[0]:
+        return None
+    return A @ B
     pass
 
 
@@ -93,6 +126,7 @@ def ex10_correlation_matrix(data):
     用 np.corrcoef，注意它期望每行是一个变量——你需要先转置。
     返回 (n_features, n_features) 的矩阵。"""
     # TODO
+    return np.corrcoef(data.T)
     pass
 
 
@@ -100,6 +134,9 @@ def ex11_softmax(x):
     """11. 计算 Softmax 函数：softmax(x_i) = exp(x_i) / sum(exp(x))。
     实现数值稳定的版本（减去最大值防溢出）：exp(x - max(x)) / sum(exp(x - max(x)))"""
     # TODO
+    x = x - np.max(x)
+    return np.exp(x) / np.sum(np.exp(x))
+    
     pass
 
 
@@ -114,6 +151,11 @@ def ex12_generate_molecular_data(n_molecules=100, n_features=5, seed=42):
     - 同时返回对应的模拟"logS 溶解度"标签：用第一列 × 2.0 + 第二列 × (-1.5) + 噪声(0, 0.1)
     """
     # TODO
+    np.random.seed(seed)
+    X = np.random.randn(n_molecules,n_features)
+    noise = np.random.normal(0,0.1,n_molecules)
+    y = X[:,0] *2 + X[:,1] * (-1.5) + noise
+    return X,y
     pass
 
 
