@@ -1,12 +1,7 @@
+# 运行脚本自动生成的产物，不提交
+week-01-python/data/
+week-01-python/results/
+
+# Python 缓存
 __pycache__/
-*.py[cod]
-.ipynb_checkpoints/
-.vscode/
-.idea/
-*.swp
-.DS_Store
-Thumbs.db
-*.log
-env/
-venv/
-.venv/
+*.pyc
