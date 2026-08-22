@@ -62,6 +62,13 @@ def read_data(filepath):
     """读取 CSV，返回 (headers, rows)。rows 是字典列表。
     提示：用 csv.DictReader。"""
     # TODO
+    rows = []
+    with open(filepath,'r',newline='') as f:
+        reader = csv.DictReader(f)
+        headers = reader.fieldnames
+        for row in reader:
+            rows.append(row)
+    return (headers,rows)
     pass
 
 
@@ -76,6 +83,20 @@ def clean_data(rows):
     - logP 缺失时用已有 logP 的均值填充
     返回清洗后的 rows（字典列表，值已转为合适类型）。"""
     # TODO
+    cleaned_data = []
+    total_logp = 0
+    for row in rows:
+        if float(row['mw']) > 0 and float(row['ic50_nM']) > 0:
+            cleaned_data.append(row)
+
+    logP_vals = [float(r['logP']) for r in cleaned_data if r['logP'] != '']
+    mean_logP = sum(logP_vals) / len(logP_vals)
+
+    for line in cleaned_data:
+        if line['logP'] == '':
+            line['logP'] = mean_logP
+    return cleaned_data
+
     pass
 
 
@@ -87,6 +108,17 @@ def compute_stats(rows, column):
     """计算指定列（数值型）的 count, mean, min, max, std。
     提示：可以用列表推导式收集数值。"""
     # TODO
+    valus = [float(r[column]) for r in rows]
+    n = len(valus)
+    mean = sum(valus) / len(valus)
+    max_num = max(valus)
+    min_num= min(valus)
+    std = (sum((x - mean)**2 for x in valus) / n) **0.5
+    return (n,mean,min_num,max_num,std)
+    
+    
+    
+    
     pass
 
 
@@ -95,6 +127,19 @@ def compute_correlation(rows, col1, col2):
     公式：r = Σ((x_i - x̄)(y_i - ȳ)) / sqrt(Σ(x_i - x̄)² × Σ(y_i - ȳ)²)
     提示：用纯 Python（不用 numpy），逐步实现。"""
     # TODO
+    xs = [float(r[col1]) for r in rows]
+    ys = [float(r[col2]) for r in rows]
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(ys) / len(ys)
+
+    up = sum((x - mean_x) * (y - mean_y) for x,y in zip(xs,ys))
+    down1 = sum((x - mean_x)**2 for x in xs)
+    down2 = sum((y - mean_y)**2 for y in ys)
+    down = (down1 * down2) ** 0.5
+    r = up / down
+    return r
+
+
     pass
 
 
@@ -107,6 +152,12 @@ def plot_histogram(rows, column, output_file='hist.png'):
     if not HAS_MPL:
         print("⚠ matplotlib 未安装，跳过画图")
         return
+    vals = [float(r[column]) for r in rows]
+    plt.hist(vals)
+    plt.axvline(sum(vals) / len(vals),color = 'r')
+    plt.title(f'{column} distribution')
+    plt.savefig(output_file)
+    plt.close()
     # TODO: 提取数据 → plt.hist → 画均值竖线 → 保存
 
 
@@ -115,6 +166,14 @@ def plot_scatter(rows, col_x, col_y, output_file='scatter.png'):
     if not HAS_MPL:
         print("⚠ matplotlib 未安装，跳过画图")
         return
+    xs = [float(r[col_x]) for r in rows]
+    ys = [float(r[col_y]) for r in rows]
+    plt. scatter(xs,ys)
+    plt.xlabel(col_x)
+    plt.ylabel(col_y)
+    plt.title(f'{col_x} vs {col_y}')
+    plt.savefig(output_file)
+    plt.close()
     # TODO: 提取数据 → plt.scatter → 标注 r  → 保存
 
 
