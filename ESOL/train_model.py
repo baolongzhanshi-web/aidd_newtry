@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import os
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestRegressor
@@ -20,6 +21,8 @@ model = RandomForestRegressor(random_state=42)
 
 #fit训练
 model.fit(X_train,y_train)
+
+#预测
 y_pred = model.predict(X_test)
 print('R2:',r2_score(y_test,y_pred))
 
@@ -31,3 +34,8 @@ plt.ylabel('Predicted logS')
 plt.title(f'ESOL: Actual vs Predicted (R2={r2_score(y_test,y_pred):.3f})')
 plt.savefig(os.path.join(base, 'esol_scatter.png'))
 plt.close()
+
+#找出最差的五个分子
+errors = abs(y_test - y_pred)
+worst = errors.sort_values(ascending=False).head(5).index
+print(X_test.loc[worst])
