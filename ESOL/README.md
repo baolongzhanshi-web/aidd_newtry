@@ -2,29 +2,53 @@
 
 ## 项目简介
 
-本项目使用机器学习方法预测小分子的水溶解度（logS），基于 ESOL（Estimated SOLubility）数据集。通过对比多个模型，分析特征重要性，深入理解了分子描述符与溶解度的关系。
+本项目使用机器学习方法预测小分子的水溶解度（logS），基于 ESOL（Estimated SOLubility）数据集。
+
+完整流程包括：从 SMILES 计算分子描述符 → 训练随机森林模型 → 保存模型 → 对新分子进行溶解度预测。过程中对比了多种模型，分析了特征重要性和预测误差，并实现了适用域检查机制。
 
 ---
 
 ## 数据集
 
-- **数据来源**：ESOL (delaney) 溶解度数据集
-- **样本数量**：1144 个有机小分子
-- **目标变量**：logS（水溶解度的对数值）
-- **特征**：4 个分子描述符
-  - `MolLogP`：分子脂溶性（油水分配系数的对数）
-  - `MolWt`：分子量 (Da)
-  - `NumRotatableBonds`：可旋转键数量
-  - `AromaticProportion`：芳香环占比
+- **数据来源**：[Delaney (2004) ESOL 原始数据集](https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv)
+- **样本数量**：1128 个有机小分子
+- **目标变量**：logS（水溶解度的对数值，单位 mol/L），范围 -11.60 ~ 1.58
+- **特征**：4 个分子描述符，**全部由本项目用 RDKit 从 SMILES 计算得到**
+
+| 描述符 | 含义 |
+|---|---|
+| `MolLogP` | 分子脂溶性（油水分配系数的对数）|
+| `MolWt` | 分子量 (Da) |
+| `NumRotatableBonds` | 可旋转键数量 |
+| `AromaticProportion` | 芳香重原子数 / 重原子总数 |
+
+### 描述符计算的定义与验证
+
+`AromaticProportion` 不是 RDKit 内置描述符，本项目定义为：
+
+```
+AromaticProportion = 芳香重原子数 / 重原子总数
+```
+
+**定义验证**（`build_dataset.py` 会执行）：
+
+| 检验项 | 方法 | 结果 |
+|---|---|---|
+| MolWt | 逐分子对比官方 CSV 的 `Molecular Weight` 列 | 1128/1128 完全一致（误差 0.0000000000）|
+| NumRotatableBonds | 逐分子对比官方 CSV 的 `Number of Rotatable Bonds` 列 | 1128/1128 完全一致 |
+| MolLogP | 分布对比历史数据集 | mean 差 0.0016 |
+| AromaticProportion | 分布对比历史数据集 | 29 个取值逐个频率吻合（最大差 0.002）|
+
+**单元测试**：苯 `c1ccccc1` 的 AromaticProportion = 1.0，乙醇 `CCO` = 0.0。
 
 ---
 
 ## 实验设计
 
 ### 数据划分
-- **训练集**：60% (686 个分子)
-- **验证集**：20% (229 个分子)
-- **测试集**：20% (229 个分子)
+- **训练集**：60% (676 个分子)
+- **验证集**：20% (226 个分子)
+- **测试集**：20% (226 个分子)
 - 使用 `random_state=42` 确保可重复性
 
 ### 评估指标
@@ -38,7 +62,7 @@
 
 ### 1. 模型对比
 
-对比了三个模型的性能：
+对比了三个模型的性能（**基于历史数据集，1144 行**，代码见 `archive/`）：
 
 | 模型 | 验证集 R² | 测试集 R² | 测试集 MAE | 测试集 RMSE |
 |------|-----------|-----------|------------|-------------|
@@ -50,6 +74,22 @@
 - 随机森林表现最佳，测试集 R² = 0.883，MAE = 0.520
 - 线性回归达到 R² = 0.773，说明主要趋势是线性的
 - 非线性模型比线性模型高约 **11%**，说明数据存在中等程度的非线性关系
+
+### 1b. 最终交付模型（当前数据集，1128 行）
+
+切换到原始数据集并自己计算描述符后，重新训练的结果：
+
+| 指标 | 验证集 | 测试集 |
+|---|---|---|
+| R² | 0.8905 | **0.8530** |
+| MAE | 0.5004 | **0.5896** |
+
+模型信息：
+- 训练样本数：676（**仅用训练集**，未使用验证集/测试集）
+- 模型文件：`esol_rf_model.joblib` (5.7 MB)
+- 超参数：`RandomForestRegressor(random_state=42)` 默认参数
+
+> **报告性能 vs 交付模型**：上表报告的性能来自"仅用训练集训练"的模型，测试集从未参与训练，因此 0.8530 是诚实的泛化性能估计。若未来要交付更优的模型，可用全部 1128 行重新拟合，但那样就无法给出未污染的性能数字。本项目选择前者。
 
 ---
 
@@ -70,7 +110,7 @@
 
 **化学直觉验证**：
 - MolLogP 高（疏水）→ logS 低（难溶于水）
-- 符合"相似相溶"原理 ✓
+- 符合"相似相溶"原理 
 
 ---
 
@@ -147,14 +187,40 @@
 
 ```
 ESOL/
-├── train_model.py              # 基础训练脚本（RF baseline）
-├── model_comprison.py          # 多模型对比实验
-├── model_analysis.py           # 可视化和误差分析
-├── test_interaction.py         # 交互项验证实验
-├── model_comparison.png        # 预测效果对比图
-├── esol_scatter.png           # RF预测散点图
-└── delaney_solubility_with_descriptors.csv  # 数据集
+├── build_dataset.py            # SMILES → 描述符函数 + 数据集构建
+├── train_and_save.py           # 训练模型并保存为 joblib
+├── predict.py                  # 加载模型，预测新分子的 logS
+├── delaney-processed.csv       # 原始数据（1128 行，含 SMILES）
+├── esol_with_smiles.csv        # 本项目生成的数据集（自己做描述符）
+├── esol_rf_model.joblib        # 保存的训练好的模型 + 元信息
+├── requirements.txt
+├── README.md
+└── archive/                    # 探索阶段的代码（已冻结）
+    ├── train_model.py          # 基础训练脚本
+    ├── model_comprison.py      # 多模型对比实验
+    ├── model_analysis.py       # 可视化和误差分析
+    ├── test_interaction.py     # 交互项验证实验
+    ├── delaney_solubility_with_descriptors.csv  # 历史数据集（1144 行）
+    └── *.png                   # 历史图表
 ```
+
+### 为什么把模型和元信息存成一个 bundle
+
+`esol_rf_model.joblib` 里存的不是一个裸模型，而是一个包含以下内容的字典：
+
+```python
+{
+    'model':          <训练好的 RandomForestRegressor>,
+    'feature_names':  ['MolLogP', 'MolWt', ...],   # 防止特征顺序错位
+    'feature_min':    {每个描述符的训练集最小值},     # 适用域检查
+    'feature_max':    {每个描述符的训练集最大值},
+    'metrics':        {'val_r2':..., 'test_r2':...},
+    'n_train':        676,
+}
+```
+
+- **`feature_names`**：sklearn 模型内部只认列的位置、不认名字。若推理时列顺序写错，模型不会报错，只会静默输出错误结果。存下名字才能在推理时强制对齐。
+- **`feature_min` / `feature_max`**：随机森林无法外推——它的预测是训练样本 logS 的平均值，永远落在训练集范围内。输入超出范围时给出警告，而非假装预测可信。
 
 ---
 
@@ -162,29 +228,73 @@ ESOL/
 
 - **Python 3.x**
 - **核心库**：
+  - `rdkit`：从 SMILES 计算分子描述符
   - `scikit-learn`：机器学习模型
+  - `joblib`：模型持久化
   - `pandas`：数据处理
   - `numpy`：数值计算
-  - `matplotlib`：可视化
-  - `xgboost`：梯度提升树
+- **环境安装**：`rdkit` 建议通过 conda 安装（`conda install -c conda-forge rdkit`），pip 安装较麻烦。
 
 ---
 
 ## 运行方法
 
 ```bash
-# 基础训练（随机森林）
-python train_model.py
+# 1. 构建数据集（从 SMILES 计算描述符，生成 esol_with_smiles.csv）
+#    注意：这一步会自动验证描述符定义的正确性
+python build_dataset.py
 
-# 模型对比
-python model_comprison.py
+# 2. 训练模型并保存到磁盘
+python train_and_save.py
 
-# 深入分析
-python model_analysis.py
+# 3. 预测新分子
+python predict.py
 
-# 交互项验证
-python test_interaction.py
+# 或者在代码中调用：
+#   from predict import predict_one
+#   predict_one('CCO')
 ```
+
+---
+
+## 端到端验证
+
+用**测试集中模型从未见过的分子**验证完整流程（SMILES → 描述符 → 模型 → logS）：
+
+| SMILES | 分子 | 实测 logS | 预测 logS | 误差 |
+|---|---|---|---|---|
+| `CCCC` | 丁烷 | -2.57 | -2.384 | 0.19 |
+| `Cc1ccccc1` | 甲苯 | -2.21 | -2.104 | 0.11 |
+| `CCCCCC(O)CC` | 2-己醇 | -1.98 | -1.826 | 0.15 |
+| `CNc2cnn(...)c(=O)c2Cl` | 三唑类 | -4.05 | -3.744 | 0.30 |
+
+误差范围 0.11 ~ 1.30，与报告的 MAE ≈ 0.59 量级一致。
+
+**注意**：不要用训练集内的分子（如乙醇、苯）验证——模型训练时见过它们，预测自然准确，测不出真实泛化能力。
+
+---
+
+## 适用域（Applicability Domain）
+
+训练集各描述符的取值范围：
+
+| 描述符 | 最小值 | 最大值 |
+|---|---|---|
+| MolLogP | -4.819 | 9.888 |
+| MolWt | 16.043 | 780.949 |
+| NumRotatableBonds | 0 | 17 |
+| AromaticProportion | 0.0 | 1.0 |
+
+超出此范围的分子会触发警告。示例：
+
+```
+输入: CCC(CC)CC(CC)...（超长支链烷烃）
+  → 该数据的MolLogP超过训练范围，结果可能偏差较大
+  → 该数据的NumRotatableBonds超过训练范围，结果可能偏差较大
+  → logS = -9.757（仅供参考）
+```
+
+**已知局限**：对于极疏水分子，模型会给出接近训练集下限的值（约 -9.8），而真实溶解度可能更低。这是随机森林无法外推的固有限制，警告机制的作用是提示用户这一点。
 
 ---
 
@@ -192,24 +302,37 @@ python test_interaction.py
 
 ### 机器学习流程
 1. ✓ 数据划分（train/val/test）
-2. ✓ 特征工程（描述符选择）
+2. ✓ 特征工程（描述符选择与计算）
 3. ✓ 模型训练与评估
 4. ✓ 对照实验（多模型对比）
 5. ✓ 误差分析与可视化
 6. ✓ 假设验证（交互项实验）
+7. ✓ 模型持久化（保存/加载）
+8. ✓ 推理接口（SMILES → 预测）
 
 ### 核心概念
+- **SMILES**：用文本表示分子结构的标准格式，如 `CCO` 是乙醇
 - **描述符（Descriptor）**：用数字表示分子性质的特征
-- **特征重要性**：每个特征对预测的贡献度
+- **重原子（heavy atom）**：除氢以外的原子；RDKit 默认只数重原子
+- **特征重要性**：每个特征对预测的贡献度（RF 中基于信息增益，不是线性权重）
 - **交互作用**：一个特征的影响取决于另一个特征的值
 - **外推问题**：训练集未覆盖的区域，模型预测不准
 - **非线性关系**：输入输出不是简单的线性相加
+- **训练 vs 推理**：训练是一次性的（产出模型），推理是反复调用的（用模型预测）
+- **模型持久化**：把内存中的模型存到磁盘，之后可反复加载使用，不用重训
+- **适用域（Applicability Domain）**：模型能给出可信预测的输入范围
 
 ### 随机森林原理
 - 基于决策树的集成模型
 - 通过 Bootstrap 采样和随机特征选择增加多样性
 - 能自动捕捉非线性关系和交互作用
 - 训练过程：递归分裂，选择方差减少最大的特征和阈值
+- **无法外推**：预测值永远是训练样本 logS 的平均值，不可能超出训练集范围
+
+### 三个必须注意的工程陷阱
+1. **特征顺序错位**：sklearn 只认列位置不认名字，顺序错了不报错、静默输出错误结果
+2. **训练/推理不一致**：描述符计算必须用同一个函数（本项目用 `build_dataset.smiles_process`）
+3. **`MolFromSmiles` 返回 None**：非法 SMILES 不会抛异常，而是返回 `None`，需要显式检查
 
 ---
 
@@ -243,8 +366,6 @@ python test_interaction.py
 ## 作者
 
 完成时间：2026-09
-
-实验室：王鑫 AIDD 纳米抗体实验室
 
 项目类型：小分子成药性预测 baseline
 

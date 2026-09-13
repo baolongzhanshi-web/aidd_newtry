@@ -68,8 +68,8 @@ r2_gain = r2_score(y_test, y_pred_interaction) - r2_score(y_test, y_pred_origina
 print(f"R²提升: {r2_gain:.3f} ({r2_gain*100:.1f}%)")
 
 if r2_gain > 0.05:
-    print("✓ 交互项显著提升了性能！这证实了你的假设：MW和MolLogP存在交互作用")
+    print(" 交互项显著提升了性能！这证实了你的假设：MW和MolLogP存在交互作用")
 elif r2_gain > 0.01:
-    print("✓ 交互项有一定帮助，说明存在轻微的交互作用")
+    print(" 交互项有一定帮助，说明存在轻微的交互作用")
 else:
     print("交互项帮助不大，可能交互作用不强，或者被其他因素主导")

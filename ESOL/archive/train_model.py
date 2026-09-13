@@ -11,7 +11,7 @@ data = pd.read_csv(os.path.join(base,'delaney_solubility_with_descriptors.csv'))
 
 #定义特征X 与 y目标
 y= data['logS']
-X = data[['MolLogP']]
+X = data[['MolLogP', 'MolWt', 'NumRotatableBonds', 'AromaticProportion']]
 
 #划分训练集，验证集跟测试集
 
